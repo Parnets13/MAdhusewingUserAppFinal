@@ -81,7 +81,7 @@ const ServiceRequestForm = ({ navigation }) => {
       }
 
       const response = await axios.post(
-        'https://madhu-backend.onrender.com/api/service-requests',
+        'https://madhusewingmachines.com/api/service-requests',
         formData,
         {
           headers: {

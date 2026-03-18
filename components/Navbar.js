@@ -9,10 +9,14 @@ import {
   FlatList,
   ActivityIndicator,
   Dimensions,
+  SafeAreaView,
+  Platform,
+  StatusBar,
 } from "react-native";
 import Icon from "react-native-vector-icons/FontAwesome";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
+import axios from "axios";
 // import { useCart } from "../context/CartContext";
 // import { useWishlist } from "../context/WishlistContext";
 import { useCart } from "../context/CartContext";
@@ -32,31 +36,38 @@ const Navbar = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (searchText.length > 0) {
-      const fetchData = async () => {
-        setLoading(true);
-        try {
-          const response = await fetch(
-            `
-https://madhu-backend.onrender.com/api/products?query=${searchText}`
-          );
-          const data = await response.json();
-          setSearchResults(data.products || []);
-        } catch (error) {
-          console.error("Error fetching search results:", error);
-        } finally {
-          setLoading(false);
-        }
-      };
-
-      const debounceTimer = setTimeout(fetchData, 300);
-      return () => clearTimeout(debounceTimer);
-    } else {
+    if (!searchText || searchText.trim().length < 2) {
       setSearchResults([]);
+      setLoading(false);
+      return;
     }
+
+    const controller = new AbortController();
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const url = `https://madhusewingmachines.com/api/products?query=${encodeURIComponent(
+          searchText.trim()
+        )}`;
+        const { data } = await axios.get(url, { signal: controller.signal, timeout: 8000 });
+        setSearchResults(data?.products || []);
+      } catch (error) {
+        // Silently fail to avoid noisy errors on flaky networks
+        setSearchResults([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const debounceTimer = setTimeout(fetchData, 300);
+    return () => {
+      clearTimeout(debounceTimer);
+      controller.abort();
+    };
   }, [searchText]);
 
   const handleProductPress = (productId) => {
+    if (!productId) return;
     navigation.navigate("DescriptionScreen", { productId });
     setIsSearchExpanded(false);
     setSearchText("");
@@ -65,23 +76,37 @@ https://madhu-backend.onrender.com/api/products?query=${searchText}`
   const renderSearchResultItem = ({ item }) => (
     <TouchableOpacity
       style={styles.resultItem}
-      onPress={() => handleProductPress(item._id)}
+      onPress={() => item?._id && handleProductPress(item._id)}
     >
       <Image
-        source={{ uri: item.images?.[0] || "https://via.placeholder.com/50" }}
+        source={{ uri: getImageUrl(item.images?.[0]) }}
         style={styles.productImage}
       />
       <View style={styles.productInfo}>
-        <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.productName} numberOfLines={1}>{item?.name || 'Product'}</Text>
         <Text style={styles.productDetails} numberOfLines={1}>
-          {item.brand} - {item.type}
+          {item?.brand || ''} - {item?.type || ''}
         </Text>
       </View>
-      <Text style={styles.productPrice}>₹{item.price}</Text>
+      <Text style={styles.productPrice}>₹{typeof item?.price === 'number' ? item.price : 'N/A'}</Text>
     </TouchableOpacity>
   );
 
+  const getImageUrl = (image) => {
+    const placeholder = "https://via.placeholder.com/50";
+    if (!image) return placeholder;
+    if (typeof image === 'string') {
+      if (/^https?:\/\//i.test(image)) return image;
+      return `https://madhusewingmachines.com/uploads/${image}`;
+    }
+    const candidate = image?.url || image?.path || image?.filename || image?.file || image?.src;
+    if (!candidate) return placeholder;
+    if (/^https?:\/\//i.test(candidate)) return candidate;
+    return `https://madhusewingmachines.com/uploads/${candidate}`;
+  };
+
   return (
+    <SafeAreaView style={styles.safeArea}>
     <View style={styles.navbarContainer}>
       <View style={styles.topNavbar}>
         <Image
@@ -103,7 +128,7 @@ https://madhu-backend.onrender.com/api/products?query=${searchText}`
             style={styles.iconWrapper}
           >
             <MaterialIcons name="favorite-border" size={24} color="#009FE3" />
-            {wishlist.length > 0 && (
+            {Array.isArray(wishlist) && wishlist.length > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{wishlist.length}</Text>
               </View>
@@ -115,7 +140,7 @@ https://madhu-backend.onrender.com/api/products?query=${searchText}`
             style={styles.iconWrapper}
           >
             <MaterialIcons name="shopping-cart" size={24} color="#009FE3" />
-            {cart.length > 0 && (
+            {Array.isArray(cart) && cart.length > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cart.length}</Text>
               </View>
@@ -154,8 +179,8 @@ https://madhu-backend.onrender.com/api/products?query=${searchText}`
             <ActivityIndicator size="small" color="#009FE3" style={styles.loadingIndicator} />
           ) : (
             <FlatList
-              data={searchResults}
-              keyExtractor={(item) => item._id}
+              data={Array.isArray(searchResults) ? searchResults : []}
+              keyExtractor={(item) => item?._id || Math.random().toString()}
               renderItem={renderSearchResultItem}
               keyboardShouldPersistTaps="handled"
               style={styles.resultsList}
@@ -164,10 +189,15 @@ https://madhu-backend.onrender.com/api/products?query=${searchText}`
         </View>
       )}
     </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: {
+    backgroundColor: '#fff',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0,
+  },
   navbarContainer: {
     backgroundColor: "#fff",
     elevation: 5,

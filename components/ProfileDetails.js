@@ -8,13 +8,18 @@ import {
   Alert,
   ActivityIndicator,
   TextInput,
-  ScrollView
+  ScrollView,
+  KeyboardAvoidingView,
+  SafeAreaView,
+  Platform,
+  StatusBar
 } from 'react-native';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
+import BottomBar from './Bottombar';
 
 const ProfileScreen = () => {
   const navigation = useNavigation();
@@ -39,52 +44,52 @@ const ProfileScreen = () => {
 
   // Fetch user data when component mounts
  
-  const fetchUserProfile = async () => {
-    try {
-      const token = await AsyncStorage.getItem('token');
-      const userId = await AsyncStorage.getItem('userId');
+const fetchUserProfile = async () => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    const userId = await AsyncStorage.getItem('userId');
 
-      if (!token || !userId) {
-        throw new Error('Authentication required');
-      }
+    if (!token || !userId) {
+      throw new Error('Authentication required');
+    }
 
-      const response = await axios.get(`https://madhu-backend.onrender.com/api/auth/profile`, {
+    const response = await axios.post(
+      "https://madhusewingmachines.com/api/auth/profile",
+      { userId }, // send in body because backend expects POST
+      {
         headers: {
           Authorization: `Bearer ${token}`,
         },
-        params: {
-          userId: userId
-        }
-      });
+      }
+    );
 
-      const userData = response.data;
-      setFormData({
-        name: userData.name || '',
-        email: userData.email || '',
-        phone: userData.phone || '',
-        address: {
-          street: userData.address?.street || '',
-          city: userData.address?.city || '',
-          state: userData.address?.state || '',
-          zip: userData.address?.zip || '',
-          country: userData.address?.country || 'India'
-        },
-        password: ''
-      });
+    const userData = response.data;
+    setFormData({
+      name: userData.name || '',
+      email: userData.email || '',
+      phone: userData.phone || '',
+      address: {
+        street: userData.address?.street || '',
+        city: userData.address?.city || '',
+        state: userData.address?.state || '',
+        zip: userData.address?.zip || '',
+        country: userData.address?.country || 'India'
+      },
+      password: ''
+    });
 
-    } catch (error) {
-      console.error('Profile fetch error:', error);
-      Alert.alert(
-        'Authentication Error',
-        'Please login again',
-        [
-          { text: 'OK', onPress: () => navigation.replace('LoginPage') }
-        ]
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  } catch (error) {
+    console.error('Profile fetch error:', error);
+    Alert.alert(
+      'Authentication Error',
+      'Please login again',
+      [{ text: 'OK', onPress: () => navigation.replace('LoginPage') }]
+    );
+  } finally {
+    setLoading(false);
+  }
+};
+
   useEffect(() => {
 
     fetchUserProfile();
@@ -118,7 +123,7 @@ const ProfileScreen = () => {
       const token = await AsyncStorage.getItem('token');
 
       const response = await axios.put(
-        "https://madhu-backend.onrender.com/api/user/update",
+        "https://madhusewingmachines.com/api/user/update",
         formData,
         {
           headers: { Authorization: `Bearer ${token}` },
@@ -134,7 +139,7 @@ const ProfileScreen = () => {
     }
   };
 
-  // Logout function
+ 
   const handleLogout = async () => {
     try {
       await AsyncStorage.multiRemove(['token', 'userId', 'userData']);
@@ -155,18 +160,27 @@ const ProfileScreen = () => {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <SafeAreaView style={styles.safeArea}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : (StatusBar.currentHeight || 0)}
+    >
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 100 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.header}>
-        <Text style={styles.headerText}>My Profile</Text>
-        {!editMode ? (
-          <TouchableOpacity onPress={() => setEditMode(true)}>
-            <MaterialIcons name="edit" size={24} color="#25A1D5" />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity onPress={() => setEditMode(false)}>
-            <Text style={styles.cancelText}>Cancel</Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.titleRow}>
+          <MaterialIcons name="person" size={22} color="#000" style={{ marginRight: 8 }} />
+          <Text style={styles.headerText}>My Profile</Text>
+        </View>
+        <View style={styles.underline} />
+        <TouchableOpacity style={styles.editButton} onPress={() => setEditMode((v) => !v)}>
+          <MaterialIcons name={editMode ? "close" : "edit"} size={16} color="#fff" />
+          <Text style={styles.editButtonText}>{editMode ? 'Cancel' : 'Edit Profile'}</Text>
+        </TouchableOpacity>
       </View>
 
       {message && (
@@ -327,20 +341,23 @@ const ProfileScreen = () => {
         )}
       </View>
 
-      <TouchableOpacity
-        style={styles.logoutButton}
-        onPress={handleLogout}
-      >
-        <Text style={styles.logoutText}>Logout</Text>
-      </TouchableOpacity>
+      {/* Logout removed as requested */}
     </ScrollView>
+    </KeyboardAvoidingView>
+    <BottomBar />
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: {
+    backgroundColor: '#fff',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0,
+    flex: 1,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'transparent',
     padding: 16,
   },
   center: {
@@ -348,19 +365,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    marginBottom: 16,
     alignItems: 'center',
-    marginBottom: 20,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#25A1D5',
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#000',
+    textAlign: 'center',
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: '#000',
+    marginTop: 8,
+    borderRadius: 4,
   },
   cancelText: {
     color: '#ff4444',
     fontSize: 16,
+  },
+  editButton: {
+    marginTop: 10,
+    backgroundColor: '#26A0D1',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  editButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    marginLeft: 6,
+    fontSize: 12,
   },
   card: {
     backgroundColor: '#fff',
@@ -430,16 +473,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
-  logoutButton: {
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  logoutText: {
-    color: '#ff4444',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  // logout removed
   successAlert: {
     backgroundColor: '#d4edda',
     padding: 10,

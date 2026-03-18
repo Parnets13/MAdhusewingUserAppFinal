@@ -15,7 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import LinearGradient from "react-native-linear-gradient";
 import axios from "axios";
 
-const API_URL = "https://madhu-backend.onrender.com/api/categories/getcategory"; // Replace with your backend API URL
+const API_URL = "https://madhusewingmachines.com/api/categories/getcategory"; // Replace with your backend API URL
 
 const ShopByCategory = () => {
   const navigation = useNavigation();
@@ -62,7 +62,10 @@ const ShopByCategory = () => {
 
   return (
     <View style={styles.pageStyle}>
-      <Text style={styles.heading}>📦 Shop by Category 📦</Text>
+      <View style={styles.headingContainer}>
+        <Text style={styles.heading}>🛍️ Explore Our Categories 🛒</Text>
+        <View style={styles.underline} />
+      </View>
       <Animated.FlatList
         data={categories}
         horizontal
@@ -70,6 +73,7 @@ const ShopByCategory = () => {
         contentContainerStyle={styles.container}
         showsHorizontalScrollIndicator={false}
         pagingEnabled={false}
+        nestedScrollEnabled={true}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { x: scrollX } } }],
           { useNativeDriver: true }
@@ -80,14 +84,17 @@ const ShopByCategory = () => {
             <View style={styles.cardContainer}>
               <TouchableOpacity
                 style={styles.card}
-                onPress={() => navigation.navigate("ProductPage")}
+                onPress={() => navigation.navigate("ProductPage", { categoryFilter: item.name })}
                 activeOpacity={0.9}
               >
                 <LinearGradient colors={["#269fd1", "#269fd1"]} style={styles.gradientBorder}>
-                 <Image 
-  source={{ uri: `https://madhu-backend.onrender.com/uploads/${item.categoryimg?.trim()}` }}
-  style={styles.image}
-/>
+                  <View style={styles.imageContainer}>
+                    <Image 
+                      source={{ uri: `https://madhusewingmachines.com/uploads/${item.categoryimg?.trim()}` }}
+                      style={styles.image}
+                      resizeMode="contain"
+                    />
+                  </View>
 
                   <View style={styles.titleContainer}>
                     <Text style={styles.cardTitle}>{item.name}</Text>
@@ -113,12 +120,24 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
   },
-  heading: {
-    fontSize: 28,
-    fontWeight: "bold",
+  headingContainer: {
+    alignItems: "center",
     marginBottom: 25,
-    textAlign: "center",
     marginTop: 22,
+  },
+  heading: {
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "center",
+    letterSpacing: 0.5,
+    color: "#000",
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   container: {
     paddingHorizontal: 10,
@@ -153,12 +172,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-start",
   },
-  image: {
+  imageContainer: {
     width: "100%",
     height: 150,
-    resizeMode: "cover",
+    backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 5,
+  },
+  image: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "contain",
   },
   titleContainer: {
     paddingHorizontal: 5,

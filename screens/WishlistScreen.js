@@ -48,7 +48,7 @@ const WishlistScreen = () => {
                   source={{
                     uri:
                       item.images?.[0]?.url
-                        ? `https://madhu-backend.onrender.com/uploads/${item.images[0].url}`
+                        ? `https://madhusewingmachines.com/uploads/${item.images[0].url}`
                         : "https://via.placeholder.com/150",
                   }}
                   style={styles.itemImage}

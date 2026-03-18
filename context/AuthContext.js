@@ -30,7 +30,7 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (name, email, phone, password) => {
     try {
-      const res = await axios.post("https://madhu-backend.onrender.com/api/auth/register", {
+      const res = await axios.post("https://madhusewingmachines.com/api/auth/register", {
         name,
         email,
         phone,
@@ -45,11 +45,14 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const res = await axios.post("https://madhu-backend.onrender.com/api/auth/login", { email, password });
-      const { token, user } = res.data;
+      const res = await axios.post("https://madhusewingmachines.com/api/auth/login", { email, password });
+      const { token, user, userId } = res.data;
 
       await AsyncStorage.setItem("token", token);
       await AsyncStorage.setItem("user", JSON.stringify(user));
+      if (userId) {
+        await AsyncStorage.setItem("userId", userId.toString());
+      }
 
       setToken(token);
       setUser(user);

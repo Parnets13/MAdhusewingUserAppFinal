@@ -1,14 +1,27 @@
 import React, { useEffect } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SplashScreen = () => {
   const navigation = useNavigation();
 
   useEffect(() => {
-    setTimeout(() => {
-      navigation.navigate('LoginPage'); 
-    }, 2000); 
+    const checkAuth = async () => {
+      await new Promise(r => setTimeout(r, 2000));
+      try {
+        const token = await AsyncStorage.getItem('token');
+        const userId = await AsyncStorage.getItem('userId');
+        if (token && userId) {
+          navigation.replace('HomeScreen');
+        } else {
+          navigation.replace('LoginPage');
+        }
+      } catch {
+        navigation.replace('LoginPage');
+      }
+    };
+    checkAuth();
   }, [navigation]);
 
   return (

@@ -14,8 +14,8 @@ import { useNavigation } from "@react-navigation/native";
 import LinearGradient from "react-native-linear-gradient";
 import axios from "axios";
 
-const BASE_URL = "https://madhu-backend.onrender.com/api/brands";
-const IMAGE_BASE_URL = "https://madhu-backend.onrender.com/uploads/";
+const BASE_URL = "https://madhusewingmachines.com/api/brands";
+const IMAGE_BASE_URL = "https://madhusewingmachines.com/uploads/";
 
 const ShopByBrands = () => {
   const navigation = useNavigation();
@@ -42,8 +42,8 @@ const ShopByBrands = () => {
     fetchBrands();
   }, []);
 
-  const handleBrandClick = () => {
-    navigation.navigate("ProductPage");
+  const handleBrandClick = (brandName) => {
+    navigation.navigate("ProductPage", { brandFilter: String(brandName).trim() });
   };
 
   if (loading) {
@@ -65,13 +65,18 @@ const ShopByBrands = () => {
 
   return (
     <View style={styles.pageStyle}>
-      <Text style={styles.heading}>🛍️ Choose by Brand 🛍️</Text>
+      <View style={styles.headingContainer}>
+        <Text style={styles.heading}>🛍️ Choose by Brand 🛍️</Text>
+        <View style={styles.underline} />
+      </View>
       <FlatList
         data={brands}
         keyExtractor={(item, index) => index.toString()}
         contentContainerStyle={styles.container}
+        scrollEnabled={false}
+        nestedScrollEnabled={true}
      renderItem={({ item }) => (
-  <TouchableOpacity style={styles.card} onPress={handleBrandClick}>
+  <TouchableOpacity style={styles.card} onPress={() => handleBrandClick(item?.name)}>
     <LinearGradient colors={["#FADBD8", "#F1948A"]} style={styles.gradient}>
       <View style={styles.logoContainer}>
              <Image
@@ -106,12 +111,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 10,
   },
-  heading: {
-    fontSize: 28,
-    fontWeight: "bold",
-    textAlign: "center",
+  headingContainer: {
+    alignItems: "center",
     marginBottom: 20,
     marginTop: 20,
+  },
+  heading: {
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "center",
+    letterSpacing: 0.5,
+    color: "#000",
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   container: {
     alignItems: "center",

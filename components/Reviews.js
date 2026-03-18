@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions } from "react-native";
 import axios from "axios";
+import Feather from "react-native-vector-icons/Feather";
 import Swiper from "react-native-swiper";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 
@@ -13,7 +14,7 @@ const Testimonials = () => {
   useEffect(() => {
     const fetchTestimonials = async () => {
       try {
-        const response = await axios.get("https://madhu-backend.onrender.com/api/reviews"); // Update with your actual API URL
+        const response = await axios.get("https://madhusewingmachines.com/api/reviews"); // Update with your actual API URL
         setTestimonials(response.data);
       } catch (error) {
         console.error("Error fetching testimonials:", error);
@@ -27,7 +28,13 @@ const Testimonials = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>What Our Customers Say</Text>
+      <View style={styles.headingContainer}>
+      <View style={styles.titleRow}>
+   
+        <Text style={styles.title}>⭐Our Happy Customers⭐</Text>
+      </View>
+        <View style={styles.underline} />
+      </View>
 
       {loading ? (
         <ActivityIndicator size="large" color="#64C3F9" />
@@ -49,7 +56,7 @@ const Testimonials = () => {
                   <Image
                     source={{
                       uri: testimonial.image
-                        ? `https://madhu-backend.onrender.com/uploads/${testimonial.image}`
+                        ? `https://madhusewingmachines.com/uploads/${testimonial.image}`
                         : "https://via.placeholder.com/60",
                     }}
                     style={styles.image}
@@ -86,30 +93,47 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#EFFBFF",
   },
-  title: {
-    fontSize: 22,
-    fontWeight: "bold",
-    textAlign: "center",
+  headingContainer: {
+    alignItems: "center",
     marginBottom: 15,
-    color: "#333",
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "center",
+    letterSpacing: 0.5,
+    color: "#000",
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   swiperContainer: {
-    height: 320,
-    width: width * 0.9,
+    height: 260,
+    width: width * 0.92,
   },
   card: {
     backgroundColor: "#fff",
     borderRadius: 15,
     padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 5,
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
     alignItems: "center",
     justifyContent: "center",
-    width: "98%",
-    height: 280,
+    width: "96%",
+    height: 220,
     alignSelf: "center",
   },
   userContainer: {
@@ -118,15 +142,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   image: {
-    width: 65,
-    height: 65,
+    width: 56,
+    height: 56,
     borderRadius: 50,
     marginRight: 12,
     borderWidth: 2,
     borderColor: "#64C3F9",
   },
   name: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "bold",
     color: "#333",
   },
@@ -139,7 +163,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   review: {
-    fontSize: 15,
+    fontSize: 14,
     fontStyle: "italic",
     textAlign: "center",
     color: "#555",

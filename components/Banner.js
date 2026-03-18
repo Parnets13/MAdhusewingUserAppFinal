@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -8,81 +8,166 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useCheckout } from "../context/CheckoutContext";
 
 const { width } = Dimensions.get("window");
 
-const API_URL = "https://madhu-backend.onrender.com/api/banner"; 
+const API_URL = "https://madhusewingmachines.com/api/banner"; 
 
 const SingleImageComponent = () => {
-  const [banner, setBanner] = useState(null);
+  const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const scrollViewRef = useRef(null);
   const navigation = useNavigation();
   const { setCheckout } = useCheckout();
 
   useEffect(() => {
-    const fetchBanner = async () => {
+    const fetchBanners = async () => {
       try {
         const response = await fetch(API_URL);
         if (!response.ok) {
           throw new Error(`HTTP error! Status: ${response.status}`);
         }
         const data = await response.json();
-        setBanner(data);
+        console.log('Banners fetched:', data);
+        
+        // Handle both single banner and array of banners
+        const bannersData = Array.isArray(data) ? data : [data];
+        
+        // Filter only active banners
+        const activeBanners = bannersData.filter(banner => banner.isActive !== false);
+        console.log('Active banners:', activeBanners.length);
+        
+        setBanners(activeBanners);
       } catch (error) {
-        console.error("Error fetching banner:", error);
-        setError("Failed to load banner.");
-        Alert.alert("Error", "Failed to load banner. Please check your network connection.");
+        console.error("Error fetching banners:", error);
+        setError("Failed to load banners.");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchBanner();
+    fetchBanners();
   }, []);
 
+  // Auto-scroll banners every 3 seconds
+  useEffect(() => {
+    if (banners.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setCurrentIndex((prevIndex) => {
+        const nextIndex = (prevIndex + 1) % banners.length;
+        scrollViewRef.current?.scrollTo({
+          x: nextIndex * width,
+          animated: true,
+        });
+        return nextIndex;
+      });
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [banners.length]);
+
+  const handleScroll = (event) => {
+    const scrollPosition = event.nativeEvent.contentOffset.x;
+    const index = Math.round(scrollPosition / width);
+    setCurrentIndex(index);
+  };
+
   if (loading) {
-    return <Text style={styles.loadingText}>Loading banner...</Text>;
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#25A1D5" />
+        <Text style={styles.loadingText}>Loading banners...</Text>
+      </View>
+    );
   }
 
   if (error) {
-    return <Text style={styles.errorText}>{error}</Text>;
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>{String(error)}</Text>
+      </View>
+    );
+  }
+
+  if (banners.length === 0) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>No banners available</Text>
+      </View>
+    );
   }
 
   return (
-    <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-      <View style={styles.container}>
-        <ImageBackground
-          source={{ uri: `https://madhu-backend.onrender.com/uploads/${banner.image}` }}
-          style={styles.imageBackground}
-          resizeMode="cover"
-        >
-          <View style={styles.overlay} />
-          <View style={styles.cardWrapper}>
-            <View style={styles.simpleCard}>
-              <Text style={styles.titleText}>{banner.title}</Text>
+    <View>
+      <ScrollView
+        ref={scrollViewRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+      >
+        {banners.map((banner, index) => (
+          <View key={banner._id || index} style={styles.container}>
+            <ImageBackground
+              source={{ uri: `https://madhusewingmachines.com/uploads/${banner.image}` }}
+              style={styles.imageBackground}
+              resizeMode="cover"
+              onError={() => console.log('Banner image failed to load:', banner.image)}
+            >
+              <View style={styles.overlay} />
+              <View style={styles.cardWrapper}>
+                <View style={styles.simpleCard}>
+                  <Text style={[styles.titleText, { color: banner.textColor || '#000' }]}>
+                    {banner.title || 'Welcome'}
+                  </Text>
 
-              {banner.description && (
-                <Text style={styles.descriptionText}>{banner.description}</Text>
-              )}
+                  {banner.description && (
+                    <Text style={[styles.descriptionText, { color: banner.textColor || '#000' }]}>
+                      {banner.description}
+                    </Text>
+                  )}
 
-              <TouchableOpacity
-                style={styles.button}
-                onPress={() => {
-                  setCheckout(banner.product);
-                  navigation.navigate("ProductPage");
-                }}
-              >
-                <Text style={styles.buttonText}>Buy Now</Text>
-              </TouchableOpacity>
-            </View>
+                  <TouchableOpacity
+                    style={styles.button}
+                    onPress={() => {
+                      if (banner.product) {
+                        setCheckout(banner.product);
+                      }
+                      navigation.navigate("ProductPage");
+                    }}
+                  >
+                    <Text style={styles.buttonText}>Buy Now</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ImageBackground>
           </View>
-        </ImageBackground>
-      </View>
-    </ScrollView>
+        ))}
+      </ScrollView>
+
+      {/* Pagination Dots */}
+      {banners.length > 1 && (
+        <View style={styles.pagination}>
+          {banners.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.dot,
+                currentIndex === index && styles.activeDot,
+              ]}
+            />
+          ))}
+        </View>
+      )}
+    </View>
   );
 };
 
@@ -94,6 +179,28 @@ const styles = StyleSheet.create({
   imageBackground: {
     width: "100%",
     height: "100%",
+  },
+  loadingContainer: {
+    height: 200,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f0f0f0",
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 14,
+    color: "#25A1D5",
+  },
+  errorContainer: {
+    height: 200,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f0f0f0",
+  },
+  errorText: {
+    fontSize: 14,
+    color: "red",
+    textAlign: "center",
   },
   // overlay: {
   //   ...StyleSheet.absoluteFillObject,
@@ -144,14 +251,25 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     fontSize: 13,
   },
-  loadingText: {
-    textAlign: "center",
-    marginTop: 20,
+  pagination: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 10,
+    marginBottom: 10,
   },
-  errorText: {
-    textAlign: "center",
-    marginTop: 20,
-    color: "red",
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#ccc",
+    marginHorizontal: 4,
+  },
+  activeDot: {
+    backgroundColor: "#25A1D5",
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
 });
 

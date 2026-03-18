@@ -12,6 +12,7 @@ import Sales from '../components/Sales';
 import TrendingItems from '../components/TrendingItem';
 import TopDiscounts from '../components/TopDiscount';
 import ProductList from '../components/ProductList';
+import EmbroideryDesignsSection from '../components/EmbroideryDesignsSection';
 
 const Homepage = () => {
   const navigation = useNavigation();
@@ -33,6 +34,7 @@ const Homepage = () => {
         <ShopByCategory />
         <ShopByBrand />
         <Sales />
+        <EmbroideryDesignsSection />
         <TrendingItems />
         <TopDiscounts />
         {/* <VideoSection /> */}
@@ -47,8 +49,18 @@ const Homepage = () => {
           <Text style={styles.label}>Home</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('ProductPage')}>
+          <MaterialIcons name="storefront" size={28} color="#333" />
+          <Text style={styles.label}>Shop</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.largeIcon} onPress={() => navigation.navigate('ServiceRequest')}>
           <MaterialIcons name="build-circle" size={60} color="#009FE3" />
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('OrderHistoryScreen')}>
+          <MaterialIcons name="receipt-long" size={28} color="#333" />
+          <Text style={styles.label}>Order History</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('ProfileScreen')}>
@@ -85,7 +97,7 @@ const styles = StyleSheet.create({
   },
   bottomBarContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
     alignItems: 'center',
     height: 70,
     backgroundColor: '#fff',

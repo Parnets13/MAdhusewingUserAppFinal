@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, Image, TouchableOpacity, StyleSheet, ToastAndroid } from 'react-native';
 import axios from 'axios';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
@@ -18,7 +19,7 @@ const TopDiscount = () => {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await axios.get("https://madhu-backend.onrender.com/api/products");
+        const response = await axios.get("https://madhusewingmachines.com/api/products");
         const filteredProducts = response.data.products.filter((product) => {
           return parseFloat(product.discount) > 30;
         });
@@ -32,6 +33,10 @@ const TopDiscount = () => {
   }, []);
 
   const handleWishlistToggle = async (product) => {
+    if (!product || !product._id) {
+      ToastAndroid.show("Invalid product. Please try again.", ToastAndroid.SHORT);
+      return;
+    }
     const isInWishlist = wishlist.some(item => item._id === product._id);
     
     try {
@@ -49,22 +54,41 @@ const TopDiscount = () => {
   };
 
   const handleAddToCart = (product) => {
+    if (!product || !product._id) {
+      ToastAndroid.show("Invalid product. Please try again.", ToastAndroid.SHORT);
+      return;
+    }
     addToCart(product);
     ToastAndroid.show("🛒 Added to Cart!", ToastAndroid.SHORT);
   };
 
+  const formatDiscount = (discount) => {
+    if (discount === undefined || discount === null) return '';
+    const raw = String(discount).trim();
+    const num = (raw.match(/\d+/) || [])[0];
+    if (!num) return '';
+    return `${num}% OFF`;
+  };
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>🎉 Top Discounted Products 🎉</Text>
+      <View style={styles.headingContainer}>
+        <View style={styles.titleRow}>
+    
+          <Text style={styles.title}>✨Top Discounted Products✨</Text>
+        </View>
+        <View style={styles.underline} />
+      </View>
       <FlatList
         data={products}
         keyExtractor={(item) => item._id.toString()}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.flatListContainer}
+        nestedScrollEnabled={true}
         renderItem={({ item }) => {
           const isInWishlist = wishlist.some(wishItem => wishItem._id === item._id);
-          const mainImage = item.images[0];
+          const mainImage = item.images?.[0] || {};
 
           return (
             <View style={styles.card}>
@@ -77,13 +101,15 @@ const TopDiscount = () => {
                    <Image
                                     source={{
                                       uri: mainImage?.url
-                                        ? `https://madhu-backend.onrender.com/uploads/${mainImage.url}`
+                                        ? `https://madhusewingmachines.com/uploads/${mainImage.url}`
                                         : "https://via.placeholder.com/150"
                                     }}
                                     style={styles.image}
                                   />
                 </TouchableOpacity>
-                <Text style={styles.discountBadge}>{item.discount}off</Text>
+                {!!formatDiscount(item.discount) && (
+                  <Text style={styles.discountBadge}>{formatDiscount(item.discount)}</Text>
+                )}
               </View>
 
               {/* Wishlist Button - Separate from the image touchable */}
@@ -128,12 +154,28 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     backgroundColor: "#EFFBFF",
   },
+  headingContainer: {
+    alignItems: "center",
+    marginBottom: 10,
+  },
   title: {
     textAlign: "center",
     fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 10,
-    color: "black",
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    color: "#000",
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   flatListContainer: {
     paddingLeft: SPACING,

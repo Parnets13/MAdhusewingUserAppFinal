@@ -7,7 +7,8 @@ import {
   FlatList,
   StyleSheet,
   ToastAndroid,
-  ActivityIndicator
+  ActivityIndicator,
+  Dimensions
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
@@ -15,10 +16,12 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import axios from "axios";
 
+const { width } = Dimensions.get('window');
+
 const ProductList = () => {
   const navigation = useNavigation();
   const { addToCart } = useCart();
-  const { wishlist, toggleWishlist } = useWishlist();
+  const { wishlist, addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,12 +32,12 @@ const ProductList = () => {
 
     // If image is a string (filename)
     if (typeof image === 'string') {
-      return `https://madhu-backend.onrender.com/uploads/${image}`;
+      return `https://madhusewingmachines.com/uploads/${image}`;
     }
 
     // If image is an object with url property
     if (image.url) {
-      return `https://madhu-backend.onrender.com/uploads/${image.url}`;
+      return `https://madhusewingmachines.com/uploads/${image.url}`;
     }
 
     // Fallback placeholder
@@ -45,7 +48,9 @@ const ProductList = () => {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await axios.get("https://madhu-backend.onrender.com/api/products");
+        const response = await axios.get("https://madhusewingmachines.com/api/products");
+        console.log('Products fetched:', response.data.products?.length || 0);
+        console.log('First product:', JSON.stringify(response.data.products?.[0], null, 2));
         setProducts(response.data.products);
         setLoading(false);
       } catch (err) {
@@ -62,20 +67,42 @@ const ProductList = () => {
     fetchProducts();
   }, []);
 
-  const handleWishlistToggle = (product) => {
-    toggleWishlist(product);
-    const isInWishlist = wishlist.some((item) => item._id === product._id);
-    const message = isInWishlist
-      ? "❌ Removed from Wishlist! Hope to see it again! ❤️"
-      : "💖 Added to Wishlist! Your favorites just got better! ✨";
-
-    ToastAndroid.showWithGravity(message, ToastAndroid.SHORT, ToastAndroid.TOP);
+  const handleWishlistToggle = async (product) => {
+    if (!product || !product._id) {
+      ToastAndroid.showWithGravity(
+        "Invalid product. Please try again.",
+        ToastAndroid.SHORT,
+        ToastAndroid.TOP
+      );
+      return;
+    }
+    const inList = isInWishlist(product._id);
+    if (inList) {
+      const success = await removeFromWishlist(product._id);
+      if (success) {
+        ToastAndroid.showWithGravity("❌ Removed from Wishlist", ToastAndroid.SHORT, ToastAndroid.TOP);
+      }
+    } else {
+      const success = await addToWishlist(product);
+      if (success) {
+        ToastAndroid.showWithGravity("❤️ Added to Wishlist", ToastAndroid.SHORT, ToastAndroid.TOP);
+      }
+    }
   };
 
   const handleAddToCart = (product) => {
+    if (!product || !product._id) {
+      ToastAndroid.showWithGravity(
+        "Invalid product. Please try again.",
+        ToastAndroid.SHORT,
+        ToastAndroid.TOP
+      );
+      return;
+    }
     addToCart({
       ...product,
-      quantity: 1 // Ensure quantity is set
+      quantity: 1, // Ensure quantity is set
+      type: 'product' // Explicitly set type to 'product' (overrides product.type which is category)
     });
     ToastAndroid.showWithGravity(
       "🛍️ Added to Cart! Get ready to checkout! 🛒",
@@ -84,18 +111,48 @@ const ProductList = () => {
     );
   };
 
+  const formatDiscount = (discount) => {
+    if (discount === undefined || discount === null || discount === '') return '';
+    const raw = String(discount).trim();
+    // Extract leading number portion (e.g., "44%", "44 %", "44 percent")
+    const match = raw.match(/\d+/);
+    const num = match ? match[0] : raw.replace(/[^0-9]/g, '');
+    if (!num) return '';
+    return `${num}% OFF`;
+  };
+
   const handleProductPress = (product) => {
+    if (!product || !product._id) {
+      ToastAndroid.showWithGravity(
+        "Invalid product. Please try again.",
+        ToastAndroid.SHORT,
+        ToastAndroid.TOP
+      );
+      return;
+    }
     navigation.navigate("ProductPage", { productId: product._id });
   };
 
-  const renderItem = ({ item }) => (
+  const renderItem = ({ item }) => {
+    // Safety check - ensure item exists and has required fields
+    if (!item || !item._id) {
+      return null;
+    }
+
+    // Ensure all values are safe to render
+    const itemName = item.name ? String(item.name) : 'Unnamed Product';
+    const itemPrice = item.price ? String(item.price) : '0';
+    const itemOriginalPrice = item.originalPrice ? String(item.originalPrice) : null;
+    const itemDiscount = formatDiscount(item.discount);
+
+    return (
     <View style={styles.card}>
       <TouchableOpacity
         style={styles.wishlistIcon}
         onPress={() => handleWishlistToggle(item)}
       >
         <Icon
-          name={wishlist.some((p) => p._id === item._id) ? "heart" : "heart-outline"}
+          name={isInWishlist(item._id) ? "heart" : "heart-outline"}
           size={24}
           color="#ff4d4d"
         />
@@ -110,14 +167,18 @@ const ProductList = () => {
         />
       </TouchableOpacity>
 
-      <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
+      <Text style={styles.name} numberOfLines={2}>
+        {itemName}
+      </Text>
 
       <View style={styles.priceContainer}>
-        <Text style={styles.price}>₹{item.price}</Text>
-        {item.originalPrice && (
+        <Text style={styles.price}>₹{itemPrice}</Text>
+        {itemOriginalPrice && (
           <>
-            <Text style={styles.originalPrice}>₹{item.originalPrice}</Text>
-            <Text style={styles.discount}>{item.discount}% OFF</Text>
+            <Text style={styles.originalPrice}>₹{itemOriginalPrice}</Text>
+            {itemDiscount && (
+              <Text style={styles.discount}>{itemDiscount}</Text>
+            )}
           </>
         )}
       </View>
@@ -130,7 +191,8 @@ const ProductList = () => {
         <Text style={styles.addToCartText}>Add to Cart</Text>
       </TouchableOpacity>
     </View>
-  );
+    );
+  };
 
   if (loading) {
     return (
@@ -162,14 +224,22 @@ const ProductList = () => {
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>Explore Our Sewing Machine Collection</Text>
-      <FlatList
-        data={products}
-        renderItem={renderItem}
-        keyExtractor={(item) => item._id}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
-        contentContainerStyle={styles.listContent}
-      />
+      {products && products.length > 0 ? (
+        <FlatList
+          data={products.filter(p => p && p._id && p.name)} // Filter out invalid products
+          renderItem={renderItem}
+          keyExtractor={(item) => item._id}
+          numColumns={2}
+          key={'two-column'} // Add key to force re-render when numColumns changes
+          contentContainerStyle={styles.listContent}
+          scrollEnabled={false}
+          nestedScrollEnabled={true}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyText}>No products available</Text>
+        </View>
+      )}
     </View>
   );
 };
@@ -215,6 +285,16 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "bold",
   },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: "#666",
+  },
   heading: {
     fontSize: 22,
     fontWeight: "bold",
@@ -233,9 +313,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 15,
     marginBottom: 15,
-    width: "48%",
+    marginHorizontal: 5,
+    width: (width - 40) / 2, // Calculate width for 2 columns with margins
     alignItems: "center",
-    elevation: 5,
+    elevation: 0,
+    shadowColor: 'transparent',
+    shadowOpacity: 0,
+    shadowRadius: 0,
     position: "relative",
   },
   wishlistIcon: {
@@ -248,7 +332,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     marginBottom: 10,
-    backgroundColor: '#f5f5f5', // Background while loading
+    backgroundColor: 'transparent',
   },
   name: {
     fontSize: 14,

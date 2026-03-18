@@ -10,18 +10,16 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  Easing,
   Dimensions
 } from 'react-native';
+import Easing from 'react-native/Libraries/Animated/Easing';
 import { useCart } from '../context/CartContext';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import ConfettiCannon from 'react-native-confetti-cannon';
-
 const { width, height } = Dimensions.get('window');
-
 const CheckoutPage = () => {
   const navigation = useNavigation();
   const { cart, clearCart } = useCart();
@@ -36,6 +34,7 @@ const CheckoutPage = () => {
     country: 'India',
   });
   const [defaultAddress, setDefaultAddress] = useState({});
+  const [profileLoading, setProfileLoading] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [validated, setValidated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -82,6 +81,7 @@ const CheckoutPage = () => {
   }, [navigation]);
 
   const fetchUserProfile = async () => {
+    setProfileLoading(true);
     try {
       const token = await AsyncStorage.getItem('token');
       const userId = await AsyncStorage.getItem('userId');
@@ -90,16 +90,14 @@ const CheckoutPage = () => {
         throw new Error('Authentication required');
       }
 
-      const response = await axios.get(`https://madhu-backend.onrender.com/api/auth/profile`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        params: {
-          userId: userId
-        }
+      const response = await axios.post(`https://madhusewingmachines.com/api/auth/profile`, {
+        userId: userId
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
       });
 
       const userData = response.data;
+      console.log('Profile API response:', JSON.stringify(userData));
       setDefaultAddress({
         name: userData.name || '',
         phone: userData.phone || '',
@@ -109,9 +107,11 @@ const CheckoutPage = () => {
         zip: userData.address?.zip || '',
         country: userData.address?.country || 'India'
       });
+      setProfileLoading(false);
 
     } catch (error) {
       console.error('Profile fetch error:', error);
+      setProfileLoading(false);
       Alert.alert(
         'Authentication Error',
         'Please login again',
@@ -145,7 +145,7 @@ const CheckoutPage = () => {
       Animated.timing(successSlideUp, {
         toValue: 0,
         duration: 600,
-        easing: Easing.out(Easing.back(1.2)),
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
       // Opacity animation
@@ -166,7 +166,7 @@ const CheckoutPage = () => {
         Animated.timing(checkmarkScale, {
           toValue: 1,
           duration: 400,
-          easing: Easing.elastic(1.5),
+          easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         })
       ]).start();
@@ -339,7 +339,6 @@ const CheckoutPage = () => {
         throw new Error('Invalid user information. Please login again.');
       }
 
-      // Prepare order data
       const finalAddress = useRegisteredAddress ? {
         fullName: defaultAddress.name || '',
         phone: defaultAddress.phone || '',
@@ -350,6 +349,8 @@ const CheckoutPage = () => {
         country: defaultAddress.country || 'India',
       } : address;
 
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
       const orderData = {
         userId: userId,
         fullName: finalAddress.fullName,
@@ -358,23 +359,70 @@ const CheckoutPage = () => {
         city: finalAddress.city,
         state: finalAddress.state,
         zip: finalAddress.zip,
-        country: finalAddress.country,
+        country: finalAddress.country || 'India',
         cartItems: cart.map(item => ({
           productId: item._id,
           name: item.name,
           quantity: item.quantity,
           price: item.price,
           images: item.images || [],
+          type: item.type || 'product',
+          selectedMachines: item.selectedMachines || [],
         })),
-        subtotal: cart.reduce((total, item) => total + (item.price * item.quantity), 0),
+        subtotal: total,
         shipping: 0,
-        total: cart.reduce((total, item) => total + (item.price * item.quantity), 0),
+        total: total,
         paymentMethod: paymentMethod,
-        status: "Pending",
-        paymentStatus: "Pending"
+        status: 'Pending',
+        paymentStatus: 'Pending',
       };
 
-      const response = await fetch('https://madhu-backend.onrender.com/api/orders', {
+      // Online payment — initiate PhonePe and open WebView
+      if (paymentMethod === 'Online') {
+        const paymentData = {
+          userId,
+          username: finalAddress.fullName,
+          Mobile: finalAddress.phone,
+          orderId: `ORD_${Date.now()}`,
+          amount: total,
+          platform: 'mobile',
+        };
+
+        const paymentResponse = await fetch(
+          'https://madhusewingmachines.com/api/phonepe/addpayment',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(paymentData),
+          }
+        );
+
+        const paymentResult = await paymentResponse.json();
+
+        if (!paymentResponse.ok || !paymentResult.success) {
+          throw new Error(
+            paymentResult.error || paymentResult.details || 'Payment initialization failed'
+          );
+        }
+
+        if (!paymentResult.url) {
+          throw new Error('No payment URL received from server');
+        }
+
+        // Navigate to WebView with payment URL; order will be created after success
+        navigation.navigate('PaymentWebViewScreen', {
+          paymentUrl: paymentResult.url,
+          transactionId: paymentResult.transactionId || paymentResult.orderId,
+          orderData,
+        });
+        return;
+      }
+
+      // COD — create order directly
+      const response = await fetch('https://madhusewingmachines.com/api/orders', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -393,10 +441,9 @@ const CheckoutPage = () => {
         throw new Error(responseData.message || 'Order failed');
       }
 
-      // Success case
       clearCart();
       setShowSuccess(true);
-      animateSuccess(); // Use enhanced animation
+      animateSuccess();
 
     } catch (error) {
       console.error('Order error:', error);
@@ -618,7 +665,7 @@ const CheckoutPage = () => {
               <Image
                 source={{
                   uri: item.images && item.images.length > 0
-                    ? `https://madhu-backend.onrender.com/uploads/${typeof item.images[0] === 'object' ? item.images[0].url : item.images[0]}`
+                    ? `https://madhusewingmachines.com/uploads/${typeof item.images[0] === 'object' ? item.images[0].url : item.images[0]}`
                     : 'https://via.placeholder.com/80',
                 }}
                 style={styles.productImage}
@@ -665,7 +712,12 @@ const CheckoutPage = () => {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Choose Delivery Address</Text>
 
-            {defaultAddress && (
+            {profileLoading ? (
+              <View style={[styles.addressOptionCard, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                <ActivityIndicator color="#64C3F9" />
+                <Text style={{ color: '#999', fontSize: 13 }}>Loading registered address...</Text>
+              </View>
+            ) : defaultAddress && defaultAddress.name ? (
               <TouchableOpacity
                 style={styles.addressOptionCard}
                 onPress={() => handleAddressOptionSelect('registered')}
@@ -674,18 +726,17 @@ const CheckoutPage = () => {
                   <Icon name="home" size={24} color="#64C3F9" style={styles.addressIcon} />
                   <View style={styles.addressTextContainer}>
                     <Text style={styles.addressOptionTitle}>Use Registered Address</Text>
+                    <Text style={styles.addressName}>{defaultAddress.name}</Text>
                     <Text style={styles.addressText}>
-                      {defaultAddress.street && `${defaultAddress.street}, `}
-                      {defaultAddress.city}
-                      {defaultAddress.state && `, ${defaultAddress.state}`}
-                      {defaultAddress.zip && ` - ${defaultAddress.zip}`}
+                      {defaultAddress.street ? `${defaultAddress.street}, ` : ''}
+                      {defaultAddress.city}{defaultAddress.state ? `, ${defaultAddress.state}` : ''}{defaultAddress.zip ? ` - ${defaultAddress.zip}` : ''}
                     </Text>
                     <Text style={styles.addressPhone}>📞 {defaultAddress.phone}</Text>
                   </View>
                 </View>
                 <Text style={styles.useThisButton}>Use This</Text>
               </TouchableOpacity>
-            )}
+            ) : null}
 
             <TouchableOpacity
               style={styles.addressOptionCard}
@@ -890,7 +941,6 @@ const CheckoutPage = () => {
     </View>
   );
 };
-
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
@@ -1263,5 +1313,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
 export default CheckoutPage;

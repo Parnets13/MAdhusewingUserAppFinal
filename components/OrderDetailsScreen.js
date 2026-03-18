@@ -22,7 +22,7 @@ const OrderDetailsScreen = ({ route, navigation }) => {
         throw new Error('Please login to view order details');
       }
 
-      const response = await axios.get(`https://madhu-backend.onrender.com/api/orders/${orderId}`, {
+      const response = await axios.get(`https://madhusewingmachines.com/api/orders/${orderId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'

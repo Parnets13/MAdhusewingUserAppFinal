@@ -10,52 +10,41 @@ import {
   ActivityIndicator,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useRoute } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
-import Navbar1 from "./Navbar";
+import Navbar from "./Navbar";
+import BottomBar from "./Bottombar";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import { useNavigation } from "@react-navigation/native";
 import axios from "axios";
 
-const filters = [
-  {
-    id: "brand",
-    name: "Brand",
-    options: [
-      { value: "brother", label: "Brother" },
-      { value: "singer", label: "Singer" },
-    ],
-  },
-  {
-    id: "price",
-    name: "Price",
-    options: [
-      { value: "under-20000", label: "Under ₹20,000" },
-      { value: "20000-30000", label: "₹20,000 - ₹30,000" },
-      { value: "over-30000", label: "Over ₹30,000" },
-    ],
-  },
-  {
-    id: "features",
-    name: "Features",
-    options: [
-      { value: "stitching", label: "Stitching" },
-      { value: "overlocking", label: "Overlocking" },
-      { value: "embroidery", label: "Embroidery" },
-    ],
-  },
+// Dynamic filter options fetched from API
+const PRICE_OPTIONS = [
+  { value: "under-20000", label: "Under ₹20,000" },
+  { value: "20000-40000", label: "₹20,000 - ₹40,000" },
+  { value: "40000-60000", label: "₹40,000 - ₹60,000" },
+  { value: "60000-100000", label: "₹60,000 - ₹1,00,000" },
+  { value: "100000-150000", label: "₹1,00,000 - ₹1,50,000" },
+  { value: "150000-200000", label: "₹1,50,000 - ₹2,00,000" },
+  { value: "over-200000", label: "Over ₹2,00,000" },
 ];
 
 const ProductPage = () => {
+  const route = useRoute();
+  const routeCategoryFilter = (route?.params?.categoryFilter || "").toString().trim().toLowerCase();
+  const routeBrandFilter = (route?.params?.brandFilter || "").toString().trim().toLowerCase();
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState({
+    category: [], // single-select behavior
     brand: [],
     price: [],
-    features: [],
   });
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [brandOptions, setBrandOptions] = useState([]);
 
   const { cart, addToCart } = useCart();
   const { wishlist, addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
@@ -63,12 +52,23 @@ const ProductPage = () => {
 
   useEffect(() => {
     fetchProducts();
+    fetchFiltersFromApi();
   }, []);
+
+  // Apply preselected filters from route params when present
+  useEffect(() => {
+    if (routeBrandFilter) {
+      setSelectedFilters((prev) => ({
+        ...prev,
+        brand: Array.from(new Set([...(prev.brand || []), routeBrandFilter])),
+      }));
+    }
+  }, [routeBrandFilter]);
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const response = await axios.get("https://madhu-backend.onrender.com/api/products");
+      const response = await axios.get("https://madhusewingmachines.com/api/products");
       setProducts(response.data.products);
     } catch (error) {
       console.error("Error fetching products:", error);
@@ -88,66 +88,166 @@ const ProductPage = () => {
     setRefreshing(false);
   };
 
+  const fetchFiltersFromApi = async () => {
+    try {
+      // Categories
+      const catRes = await axios.get("https://madhusewingmachines.com/api/categories/getcategory");
+      const cats = Array.isArray(catRes?.data) ? catRes.data : (catRes?.data?.data || []);
+      const catOpts = cats
+        .map((c) => ({
+          value: (c?.name || c?.category || '').toString().trim().toLowerCase(),
+          label: (c?.name || c?.category || '').toString().trim(),
+        }))
+        .filter((c) => c.value);
+      setCategoryOptions(catOpts);
+
+      // Brands
+      const brandRes = await axios.get("https://madhusewingmachines.com/api/brands");
+      const brandsArr = Array.isArray(brandRes?.data) ? brandRes.data : (brandRes?.data?.data || brandRes?.data?.brands || []);
+      const brOpts = brandsArr
+        .map((b) => ({
+          value: (b?.name || b?.brand || '').toString().trim().toLowerCase(),
+          label: (b?.name || b?.brand || '').toString().trim(),
+        }))
+        .filter((b) => b.value);
+      setBrandOptions(brOpts);
+    } catch (e) {
+      // fallback silently; UI will still work with route filters
+      setCategoryOptions([]);
+      setBrandOptions([]);
+    }
+  };
+
+  const filters = [
+    {
+      id: "category",
+      name: "Category",
+      options: categoryOptions,
+    },
+    {
+      id: "brand",
+      name: "Brand",
+      options: brandOptions,
+    },
+    {
+      id: "price",
+      name: "Price",
+      options: PRICE_OPTIONS,
+    },
+  ];
+
   const getImageUrl = (image) => {
     if (!image) return 'https://via.placeholder.com/150';
     if (typeof image === 'string') {
-      return `https://madhu-backend.onrender.com/uploads/${image}`;
+      return `https://madhusewingmachines.com/uploads/${image}`;
     }
     if (image?.url) {
-      return `https://madhu-backend.onrender.com/uploads/${image.url}`;
+      return `https://madhusewingmachines.com/uploads/${image.url}`;
     }
     return 'https://via.placeholder.com/150';
+  };
+
+  // Normalization helpers to mirror web mapping leniency
+  const normalize = (val) =>
+    (val || "")
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, ' ') // collapse non-alphanumerics
+      .replace(/\s+/g, ' ')       // single spaces
+      .trim();
+
+  const matchesCategory = (product, cat) => {
+    const pType = normalize(product?.type);
+    const pCat = normalize(product?.category || product?.Category);
+    const target = normalize(cat);
+    if (!target) return true;
+    // Accept exact or substring matches to mirror web
+    return (
+      (pType && (pType === target || pType.includes(target) || target.includes(pType))) ||
+      (pCat && (pCat === target || pCat.includes(target) || target.includes(pCat)))
+    );
   };
 
   const handleFilterChange = (filterId, value) => {
     setSelectedFilters((prevFilters) => {
       const currentValues = prevFilters[filterId] || [];
-      if (currentValues.includes(value)) {
+      // Category behaves as single-select like web
+      if (filterId === 'category') {
         return {
           ...prevFilters,
-          [filterId]: currentValues.filter((v) => v !== value),
-        };
-      } else {
-        return {
-          ...prevFilters,
-          [filterId]: [...currentValues, value],
+          category: currentValues.includes(value) ? [] : [value],
         };
       }
+      // Brand and Price are multi-select
+      if (currentValues.includes(value)) {
+        return { ...prevFilters, [filterId]: currentValues.filter((v) => v !== value) };
+      }
+      return { ...prevFilters, [filterId]: [...currentValues, value] };
     });
+    // Close modal on category selection (web-like)
+    if (filterId === 'category') setFilterVisible(false);
   };
 
   const clearFilters = () => {
     setSelectedFilters({
+      category: [],
       brand: [],
       price: [],
-      features: [],
     });
   };
 
   const filteredProducts = products.filter((product) => {
+    // First apply category from route (single-select like web)
+    if (routeCategoryFilter) {
+      if (!matchesCategory(product, routeCategoryFilter)) return false;
+    }
+    // Then apply selected category from modal
+    if (Array.isArray(selectedFilters.category) && selectedFilters.category.length > 0) {
+      const selected = selectedFilters.category[0];
+      if (!matchesCategory(product, selected)) return false;
+    }
+    // Then apply brand passed via route (acts like preselected filter)
+    if (routeBrandFilter) {
+      const prodBrand = normalize(product?.brand);
+      const targetBrand = normalize(routeBrandFilter);
+      if (!(prodBrand && (prodBrand === targetBrand || prodBrand.includes(targetBrand) || targetBrand.includes(prodBrand)))) return false;
+    }
     return Object.entries(selectedFilters).every(([filterType, selectedValues]) => {
       if (!selectedValues || selectedValues.length === 0) return true;
       switch (filterType) {
+        case "category":
+          // already handled above
+          return true;
         case "brand":
-          return selectedValues.includes(product.brand);
+          return selectedValues.some((b) => {
+            const pb = normalize(product?.brand);
+            const tb = normalize(b);
+            return pb && (pb === tb || pb.includes(tb) || tb.includes(pb));
+          });
         case "price":
           const price = product.price;
           return selectedValues.some((range) => {
             switch (range) {
               case "under-20000":
                 return price < 20000;
-              case "20000-30000":
-                return price >= 20000 && price < 30000;
-              case "over-30000":
-                return price >= 30000;
+              case "20000-40000":
+                return price >= 20000 && price < 40000;
+              case "40000-60000":
+                return price >= 40000 && price < 60000;
+              case "60000-100000":
+                return price >= 60000 && price < 100000;
+              case "100000-150000":
+                return price >= 100000 && price < 150000;
+              case "150000-200000":
+                return price >= 150000 && price < 200000;
+              case "over-200000":
+                return price >= 200000;
               default:
                 return true;
             }
           });
-        case "features":
-          return selectedValues.some((val) =>
-            product.features.map((f) => f.toLowerCase()).includes(val)
-          );
         default:
           return true;
       }
@@ -155,22 +255,34 @@ const ProductPage = () => {
   });
 
   const handleAddToCart = (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        visibilityTime: 2000,
+        autoHide: true,
+        topOffset: 50
+      });
+      return;
+    }
+
     const cartProduct = {
       _id: product._id,
-      name: product.name,
-      price: product.price,
-      images: product.images,
+      name: product.name || 'Product',
+      price: product.price || 0,
+      images: product.images || [],
       quantity: 1,
-      features: product.features,
-      type: product.type,
-      brand: product.brand
+      features: product.features || [],
+      type: product.type || '',
+      brand: product.brand || ''
     };
 
     addToCart(cartProduct);
     Toast.show({
       type: "success",
       text1: "Added to Cart",
-      text2: `${product.name} has been added to your cart.`,
+      text2: `${product.name || 'Product'} has been added to your cart.`,
       visibilityTime: 2000,
       autoHide: true,
       topOffset: 50
@@ -178,12 +290,24 @@ const ProductPage = () => {
   };
 
   const handleAddToWishlist = (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        visibilityTime: 2000,
+        autoHide: true,
+        topOffset: 50
+      });
+      return;
+    }
+
     if (isInWishlist(product._id)) {
       removeFromWishlist(product._id);
       Toast.show({
         type: "error",
         text1: "Removed from Wishlist",
-        text2: `${product.name} has been removed from your wishlist.`,
+        text2: `${product.name || 'Product'} has been removed from your wishlist.`,
         visibilityTime: 2000,
         autoHide: true,
         topOffset: 50
@@ -193,7 +317,7 @@ const ProductPage = () => {
       Toast.show({
         type: "success",
         text1: "Added to Wishlist",
-        text2: `${product.name} has been added to your wishlist.`,
+        text2: `${product.name || 'Product'} has been added to your wishlist.`,
         visibilityTime: 2000,
         autoHide: true,
         topOffset: 50
@@ -202,6 +326,17 @@ const ProductPage = () => {
   };
 
   const handleImagePress = (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        visibilityTime: 2000,
+        autoHide: true,
+        topOffset: 50
+      });
+      return;
+    }
     navigation.navigate("DescriptionScreen", { product });
   };
 
@@ -219,24 +354,28 @@ const ProductPage = () => {
       </TouchableOpacity>
       <TouchableOpacity onPress={() => handleImagePress(item)}>
         <Image
-          source={{ uri: getImageUrl(item.images[0]) }}
+          source={{ uri: getImageUrl(Array.isArray(item?.images) && item.images.length > 0 ? item.images[0] : null) }}
           style={styles.image}
           resizeMode="contain"
           onError={() => console.log('Image load failed')}
         />
       </TouchableOpacity>
-      <Text style={styles.name}>{item.name}</Text>
-      <Text style={styles.type}>{item.type}</Text>
+      <Text style={styles.name}>{item.name || 'Product'}</Text>
+      <Text style={styles.type}>{item.type || ''}</Text>
       <View style={styles.priceContainer}>
         <Icon name="pricetag" size={16} color="#26A0D1" />
-        <Text style={styles.price}>₹{item.price.toLocaleString()}</Text>
+        <Text style={styles.price}>₹{item.price && typeof item.price === 'number' ? item.price.toLocaleString() : 'N/A'}</Text>
       </View>
       <View style={styles.featuresContainer}>
-        {item.features.map((feature, index) => (
-          <Text key={index} style={styles.feature}>
-            • {feature}
-          </Text>
-        ))}
+        {Array.isArray(item?.features) && item.features.length > 0 ? (
+          item.features.map((feature, index) => (
+            <Text key={index} style={styles.feature}>
+              • {feature}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.feature}>No features listed</Text>
+        )}
       </View>
       <TouchableOpacity
         style={styles.addToCartButton}
@@ -259,7 +398,7 @@ const ProductPage = () => {
 
   return (
     <View style={styles.container}>
-      <Navbar1 style={styles.navbar1} />
+      <Navbar />
 
       <FlatList
         data={filteredProducts}
@@ -290,23 +429,28 @@ const ProductPage = () => {
             <TouchableOpacity style={styles.clearFiltersButton} onPress={clearFilters}>
               <Text style={styles.clearFiltersText}>Clear All Filters</Text>
             </TouchableOpacity>
-            {filters.map((filter) => (
-              <View key={filter.id} style={styles.filterSection}>
-                <Text style={styles.filterName}>{filter.name}</Text>
-                {filter.options.map((option) => (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={styles.filterOption}
-                    onPress={() => handleFilterChange(filter.id, option.value)}
-                  >
-                    <Text>{option.label}</Text>
-                    {selectedFilters[filter.id].includes(option.value) && (
-                      <Icon name="checkmark" size={15} color="#26A0D1" />
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ))}
+            <FlatList
+              data={filters}
+              keyExtractor={(f) => f.id}
+              style={{ maxHeight: 380 }}
+              renderItem={({ item: filter }) => (
+                <View key={filter.id} style={styles.filterSection}>
+                  <Text style={styles.filterName}>{filter.name}</Text>
+                  {filter.options.map((option) => (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={styles.filterOption}
+                      onPress={() => handleFilterChange(filter.id, option.value)}
+                    >
+                      <Text>{option.label}</Text>
+                      {selectedFilters[filter.id].includes(option.value) && (
+                        <Icon name="checkmark" size={15} color="#26A0D1" />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            />
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => setFilterVisible(false)}
@@ -317,7 +461,8 @@ const ProductPage = () => {
         </View>
       </Modal>
 
-      <Toast ref={(ref) => Toast.setRef(ref)} />
+      <Toast />
+      <BottomBar />
     </View>
   );
 };
@@ -325,16 +470,16 @@ const ProductPage = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 5,
+    padding: 0,
     backgroundColor: "#EFFBFF",
-    marginTop: 10,
+    marginTop: 0,
   },
   navbar1: {
     marginBottom: 10,
   },
   productList: {
     paddingHorizontal: 5,
-    paddingBottom: 80,
+    paddingBottom: 100,
   },
   card: {
     flex: 1,
@@ -355,7 +500,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 120,
     resizeMode: "contain",
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "transparent",
   },
   name: {
     fontSize: 14,
@@ -402,7 +547,7 @@ const styles = StyleSheet.create({
   },
   filterButton: {
     position: "absolute",
-    bottom: 20,
+    bottom: 100,
     right: 20,
     backgroundColor: "#26A0D1",
     width: 50,
@@ -411,6 +556,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
+    zIndex: 10,
   },
   modalOverlay: {
     flex: 1,

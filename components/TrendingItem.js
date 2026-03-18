@@ -8,10 +8,10 @@ import {
   StyleSheet,
   Dimensions,
   ActivityIndicator,
-  ScrollView,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
+import Feather from "react-native-vector-icons/Feather";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import Toast from "react-native-toast-message";
@@ -32,7 +32,7 @@ const TrendingItems = () => {
     const fetchTrendingProducts = async () => {
       try {
         const response = await axios.get(
-          "https://madhu-backend.onrender.com/api/products/trending"
+          "https://madhusewingmachines.com/api/products/trending"
         );
         const products =
           response.data.products ||
@@ -51,6 +51,16 @@ const TrendingItems = () => {
   }, []);
 
   const handleAddToCart = (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        position: "top",
+        visibilityTime: 2000,
+      });
+      return;
+    }
     addToCart(product);
     Toast.show({
       type: "success",
@@ -62,6 +72,16 @@ const TrendingItems = () => {
   };
 
   const handleWishlistToggle = async (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        position: "top",
+        visibilityTime: 2000,
+      });
+      return;
+    }
     const inWishlist = isInWishlist(product._id);
     if (!inWishlist) {
       const success = await addToWishlist(product);
@@ -88,8 +108,18 @@ const TrendingItems = () => {
     }
   };
 
-  const handleImageClick = (productId) => {
-    navigation.navigate("ProductDetail", { productId });
+  const handleImageClick = (product) => {
+    if (!product || !product._id) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Invalid product. Please try again.",
+        position: "top",
+        visibilityTime: 2000,
+      });
+      return;
+    }
+    navigation.navigate("DescriptionScreen", { product });
   };
 
   if (loading) {
@@ -104,7 +134,7 @@ const TrendingItems = () => {
     return (
       <View style={[styles.container, styles.center]}>
         <Text style={styles.errorText}>Error loading trending products</Text>
-        <Text style={styles.errorMessage}>{error}</Text>
+        <Text style={styles.errorMessage}>{String(error)}</Text>
       </View>
     );
   }
@@ -134,11 +164,11 @@ const TrendingItems = () => {
           />
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => handleImageClick(item._id)}>
+        <TouchableOpacity onPress={() => handleImageClick(item)}>
           <Image
             source={{
               uri: mainImage.url
-                ? `https://madhu-backend.onrender.com/uploads/${mainImage.url}`
+                ? `https://madhusewingmachines.com/uploads/${mainImage.url}`
                 : "https://via.placeholder.com/150",
             }}
             style={styles.productImage}
@@ -177,8 +207,14 @@ const TrendingItems = () => {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.heading}>✨ Trending Items ✨</Text>
+    <View style={styles.container}>
+      <View style={styles.headingContainer}>
+        <View style={styles.titleRow}>
+        
+          <Text style={styles.heading}>✨ Trending Items ✨</Text>
+        </View>
+        <View style={styles.underline} />
+      </View>
 
       <FlatList
         data={trendingProducts}
@@ -187,8 +223,9 @@ const TrendingItems = () => {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.flatListContent}
+        nestedScrollEnabled={true}
       />
-    </ScrollView>
+    </View>
   );
 };
 
@@ -202,12 +239,28 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  headingContainer: {
+    alignItems: "center",
+    marginBottom: 20,
+  },
   heading: {
     fontSize: 24,
-    fontWeight: "bold",
+    fontWeight: "800",
     textAlign: "center",
-    marginBottom: 20,
+    letterSpacing: 0.5,
     color: "#000",
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   errorText: {
     fontSize: 18,

@@ -55,13 +55,13 @@ const CartPage = () => {
       ) : (
         <ScrollView contentContainerStyle={styles.cartContent}>
           {cart.map((item) => (
-            <View style={styles.cartItem} key={item.id}>
+            <View style={styles.cartItem} key={item._id}>
               {/* ✅ Fix: Check if item.images exists before accessing item.images[0] */}
               <Image
                 source={{
                   uri:
                     item.images && item.images.length > 0
-                      ? `https://madhu-backend.onrender.com/uploads/${typeof item.images[0] === "object" ? item.images[0].url : item.images[0]
+                      ? `https://madhusewingmachines.com/uploads/${typeof item.images[0] === "object" ? item.images[0].url : item.images[0]
                       }`
                       : "https://via.placeholder.com/80",
                 }}
@@ -78,16 +78,16 @@ const CartPage = () => {
                   ₹{typeof item.price === "number" ? (item.price * item.quantity).toLocaleString() : "N/A"}
                 </Text>
                 <View style={styles.quantityContainer}>
-                  <TouchableOpacity style={styles.quantityButton} onPress={() => decreaseQuantity(item.id)}>
+                  <TouchableOpacity style={styles.quantityButton} onPress={() => decreaseQuantity(item._id)}>
                     <Text style={styles.quantityText}>-</Text>
                   </TouchableOpacity>
                   <Text style={styles.quantityValue}>{item.quantity}</Text>
-                  <TouchableOpacity style={styles.quantityButton} onPress={() => increaseQuantity(item.id)}>
+                  <TouchableOpacity style={styles.quantityButton} onPress={() => increaseQuantity(item._id)}>
                     <Text style={styles.quantityText}>+</Text>
                   </TouchableOpacity>
                 </View>
               </View>
-              <TouchableOpacity style={styles.removeButton} onPress={() => removeFromCart(item.id)}>
+              <TouchableOpacity style={styles.removeButton} onPress={() => removeFromCart(item._id)}>
                 <MaterialIcons name="delete" size={24} color="#23a2d7" />
               </TouchableOpacity>
             </View>

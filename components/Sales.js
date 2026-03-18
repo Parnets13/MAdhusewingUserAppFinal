@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import axios from "axios";
 
-const API_URL = "https://madhu-backend.onrender.com/api/Sales"; // Replace with your backend API URL
+const API_URL = "https://madhusewingmachines.com/api/Sales"; // Replace with your backend API URL
 
 const Sales = () => {
   const [bannerImage, setBannerImage] = useState(null);
@@ -26,7 +26,7 @@ const Sales = () => {
         if (imageUrl) {
           const fullImageUrl = imageUrl.startsWith('http')
             ? imageUrl
-            : `https://madhu-backend.onrender.com${imageUrl}`;
+            : `https://madhusewingmachines.com${imageUrl}`;
           setBannerImage(fullImageUrl);
         } else {
           setError("No image URL provided in response.");
@@ -55,7 +55,7 @@ const Sales = () => {
   if (error) {
     return (
       <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error}</Text>
+        <Text style={styles.errorText}>Error: {String(error)}</Text>
       </View>
     );
   }
@@ -63,7 +63,10 @@ const Sales = () => {
   return (
     <View style={styles.container}>
       {/* Section Heading */}
-      <Text style={styles.heading}>🔥 Exclusive Sales 🔥</Text>
+      <View style={styles.headingContainer}>
+        <Text style={styles.heading}>🔥 Exclusive Sales 🔥</Text>
+        <View style={styles.underline} />
+      </View>
       <Text style={styles.subHeading}>Grab the best deals before they're gone!</Text>
 
       {/* Display Single Banner Image */}
@@ -81,11 +84,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 20,
   },
-  heading: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "black",
+  headingContainer: {
+    alignItems: "center",
     marginBottom: 10,
+  },
+  heading: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#000",
+    textAlign: "center",
+    letterSpacing: 0.5,
+  },
+  underline: {
+    width: 120,
+    height: 4,
+    backgroundColor: "#000",
+    marginTop: 10,
+    borderRadius: 4,
   },
   subHeading: {
     fontSize: 16,

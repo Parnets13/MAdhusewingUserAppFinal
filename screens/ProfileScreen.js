@@ -31,10 +31,16 @@ const ProfileScreen = () => {
     { id: '1', name: 'My Profile', icon: 'user', action: () => navigation.navigate('ProfileDetails') },
     { id: '5', name: 'Order History', icon: 'list-alt', action: () => navigation.navigate('OrderHistoryScreen') },
     { id: '6', name: 'Service History', icon: 'wrench', action: () => navigation.navigate('ServiceHistoryScreen') },
+    { id: '7', name: 'Privacy Policy', icon: 'shield', action: () => {} },
+    { id: '8', name: 'Terms & Conditions', icon: 'file-text', action: () => {} },
+    { id: '9', name: 'Help & Support', icon: 'question-circle', action: () => setShowSupportModal(true) },
   ];
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <Text style={styles.headerTitle}>
+        <FontAwesome name="user-circle" size={22} color="#333" /> Account
+      </Text>
       <FlatList
         data={menuItems}
         keyExtractor={(item) => item.id}
@@ -73,6 +79,16 @@ const ProfileScreen = () => {
 
 const styles = StyleSheet.create({
   scrollContainer: { flexGrow: 1, backgroundColor: '#F5F5F5' },
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    paddingVertical: 18,
+    borderBottomWidth: 2,
+    borderBottomColor: '#333',
+    marginBottom: 5,
+    color: '#333',
+  },
   menuItem: { 
     flexDirection: 'row', 
     alignItems: 'center', 
